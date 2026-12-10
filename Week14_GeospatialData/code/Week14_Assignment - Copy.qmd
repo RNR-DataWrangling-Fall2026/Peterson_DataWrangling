@@ -1,0 +1,242 @@
+---
+title: 'Week 14 Assignment'
+author: "Jeff Oliver & Ellen Bledsoe"
+format: gfm
+editor: visual
+---
+
+# Assignment Details
+
+### Purpose
+
+The goal of this assignment is to practice working with geospatial raster and vector data.
+
+### Task
+
+Write R code to successfully answer each question below.
+
+### Criteria for Success
+
+- Code is within the provided code chunks or new code chunks are created where necessary
+- Code chunks run without errors
+- Code chunks have brief comments indicating which code is answering which part of the question
+- Code will be assessed as follows:
+  - Produces the correct answer using the requested approach: 100%
+  - Generally uses the right approach, but a minor mistake results in an incorrect answer: 90%
+  - Attempts to solve the problem and makes some progress using the core concept, but returns the wrong answer and does not demonstrate comfort with the core concept: 50%
+  - Answer demonstrates a lack of understanding of the core concept: 0%
+- Any questions requiring written answers are answered with sufficient detail
+
+### Due Date
+
+Dec 8 before class
+
+# Assignment Questions
+
+### 1. Working with Raster Data in `terra` (20 pts)
+
+In this exercise, you will work with the same precipitation data as in class, but this time focus in on the Himalayan region of Asia.
+
+a.  Load in the `terra` package. What version does it say you are using?
+
+    ```{r}
+    library(terra)
+    ```
+
+b.  Load in the precipitation data (`global_precipitation.tif`). What is the EPSG used in these data?
+
+    ```{r}
+    precip <- rast("../data/global_precipitation.tif")
+    precip
+    # EPSG: WGS 84, 4326
+    ```
+
+c.  Define a geographic extent object for the Himalayan region.
+
+    The latitude and longitude of the Himalayas are, roughly:
+
+    - Top left: (40.37, 69.33)
+
+    - Bottom right: (26.93, 97.15)
+
+```{r}
+himalaya_ext <- ext(c(69.33, 97.15, 26.93, 40.37))
+himalaya_ext
+```
+
+d.  Crop the precipitation data to the Himalayan extent; what are the resulting dimensions?
+
+    ```{r}
+    precip_him <- crop(precip, himalaya_ext)
+    precip_him
+    # min: 11, max: 2853
+    ```
+
+### 2. Printing Maps (20 points)
+
+Still working with the precipitation data, this exercise focuses on visualizing the data.
+
+a.  Plot the precipitation data for the Himalayan region.
+
+    ```{r}
+    plot(precip_him)
+    ```
+
+b.  Add a descriptive title to the plot.
+
+    ```{r}
+    plot(precip_him, main = "Mean annual precipitation (mm)")
+    ```
+
+c.  Change the palette to that of `topo.colors` (use `?topo.colors` for details) and print the resultant plot.
+
+    ```{r}
+    plot(precip_him, col = topo.colors(50),
+         main = "Mean annual precipitation (mm)")
+    ```
+
+d.  Change the palette to one from [ColorBrewer](https://colorbrewer2.org) for sequential (continuous) data.
+
+    ```{r}
+    plot(precip_him, col = hcl.colors(50, palette = "Greens"),
+         main = "Mean annual precipitation (mm)")
+    ```
+
+### 3. Working with Vector Data in `terra` (20 points)
+
+a.  Create a data frame of three peaks in the Himalayan region: (`lat`, `lon`)
+
+- K2: (35.93, 76.50)
+
+- Annapurna: (28.53, 83.81)
+
+- Mount Everest: (28.05, 86.91)
+
+```{r}
+peaks <- data.frame(peak = c("K2", "Annapurna", "Mount Everest"),
+                       lat = c(35.93, 28.53, 28.05),
+                       lon = c(76.50, 83.81, 86.91))
+peaks
+```
+
+b.  Create a `SpatVector` object from the data frame with peak data.
+
+    ```{r}
+    peaks_vect <- vect(peaks)
+    peaks_vect
+    ```
+
+c.  Plot the precipitation data, and add the points of the peaks onto the plot. Remember that we need to run the lines of code together to avoid an error.
+
+    ```{r}
+    plot(precip_him, col = hcl.colors(50, palette = "Greens"))
+    plot(peaks_vect, add = T)
+    ```
+
+d.  Add labels to the points representing the peaks to the plot.
+
+    ```{r}
+    plot(precip_him, col = hcl.colors(50, palette = "Greens"))
+    plot(peaks_vect, add = T)
+    text(peaks_vect, labels = "peak", pos = 4)
+    ```
+
+### 4. Modifying Raster Values (20 points)
+
+a.  Load in the elevation data (`global_elevation.tif`). What are the units for these data?
+
+    ```{r}
+    elev <- rast("../data/global_elevation.tif")
+    elev
+    #units: meters
+    ```
+
+b.  Convert the units of the raster to feet.
+
+    ```{r}
+    elev_ft <- elev*3.281
+    elev_ft
+    ```
+
+c.  Crop the elevation data to the same geographic extent as precipitation data.
+
+    ```{r}
+    elev_ft_him <- crop(elev_ft, himalaya_ext)
+    elev_ft_him
+    ```
+
+d.  Plot the Himalayan elevation data.
+
+    ```{r}
+    plot(elev_ft_him)
+    ```
+
+### 5. Converting Raster Objects to Spatial Vector Objects (20 points)
+
+Create a plot that shows precipitation for the Himalayan region above 13,000 feet elevation. Use a color palette from `ColorBrewer` *and* add a layer that is partially (50%) transparent to shade out regions below 13,000 feet. Take a look at the arguments for the `polys` function for how to set the color and transparency.
+
+a.  Create an object called `alpine_min` with the elevation threshold.
+
+    ```{r}
+    alpine_min <- 13000
+    ```
+
+b.  Create a logical (TRUE/FALSE) raster object with high elevation values as TRUEs
+
+    ```{r}
+    elev_alpine <- elev_ft_him > alpine_min
+    elev_alpine
+    ```
+
+c.  Convert all TRUE values (high elevation values) to NA values. We want the polygon to shade out areas of low elevation, so we want to keep those data points.
+
+    ```{r}
+    elev_alpine[elev_alpine] <- NA
+    elev_alpine
+    ```
+
+d.  Convert the logical raster from (c) to a polygon.
+
+    ```{r}
+    alpine_poly <- as.polygons(elev_alpine)
+    ```
+
+e.  Plot the precipitation map with a partially transparent polygon on top shading out the low-elevation sites.
+
+    ```{r}
+    plot(precip_him)
+    polys(alpine_poly, col = hcl.colors(50, palette = "YlGnBu", alpha = 0.5))
+    ```
+
+f.  Save your final plot to the correct sub-directory in your RStudio Project.
+
+    ```{r}
+    png(filename = "../figures/plot5e.png")
+    plot(precip_him)
+    polys(alpine_poly, col = hcl.colors(50, palette = "YlGnBu", alpha = 0.5))
+    dev.off()
+    ```
+
+### 6. OPTIONAL: Making maps with `ggplot` and `tidyterra`
+
+In this exercise, you will recreate your map from Question 5 using `ggplot2` and `tidyterra`.
+
+a.  Load the two necessary packages.
+
+b.  Using `ggplot()` and `geom_spatraster()`, plot the Himalayan precipitation data. Use a ColorBrewer palette for sequential data (hint: look at `?scale_fill_distiller`) and add a descriptive title with `labs()`.
+
+c.  Using `geom_spatvector()`, add the low-elevation polygon from Question 5 to your plot. Shade out the regions below 13,000 feet with a black, 50% transparent fill and no border.
+
+d.  Add the peaks from Question 3 to your plot as points, and label each point with the name of the peak (hint: look at `?geom_spatvector_text`).
+
+e.  Use `ggsave()` to save this version of you plot to the appropriate sub-directory. Be sure to give it a different name than the plot from Question 5.
+
+## Turning in Your Assignment
+
+As a reminder, the way that you will be turning in assignments has changed. Instead of turning in a PDF of your assignment, you will now be giving me a link to your GitHub repository.
+
+Before you submit, make sure you've done the following:
+
+1.  Saved all of your code and changes and rendered to `gfm`.
+2.  Committed all of your changes and files.
+3.  Pushed your commit up to GitHub.
